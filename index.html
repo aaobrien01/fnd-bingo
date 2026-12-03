@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FND Bingo!</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f9f9;
+  color: #123047;
+  margin: 0;
+  padding: 15px;
+}
+
+.container {
+  max-width: 750px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  font-size: 42px;
+  margin: 15px 0;
+}
+
+.instructions {
+  text-align: center;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.square {
+  background: white;
+  border: 2px solid #149b98;
+  border-radius: 7px;
+  min-height: 145px;
+  padding: 8px 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.square:nth-child(odd) {
+  background: #eaf7f5;
+}
+
+.square.completed {
+  background: #b8ebd2;
+  border-color: #087347;
+}
+
+.square.winning {
+  outline: 3px solid #e5a928;
+  outline-offset: -3px;
+}
+
+.question {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: bold;
+  color: #087347;
+  overflow-wrap: anywhere;
+}
+
+.placeholder {
+  font-size: 11px;
+  color: #777;
+}
+
+#status {
+  text-align: center;
+  font-weight: bold;
+  color: #087347;
+  margin: 15px 0;
+  min-height: 25px;
+}
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.reset {
+  display: block;
+  margin: 25px auto;
+  padding: 12px 20px;
+  background: #123047;
+  color: white;
+  border: none;
+  border-radius: 8px;
+}
+
+dialog {
+  border: none;
+  border-radius: 12px;
+  padding: 25px;
+  width: 90%;
+  max-width: 400px;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 15px 0;
+  font-size: 16px;
+}
+
+.dialog-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dialog-buttons button {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #aaa;
+}
+
+.save {
+  background: #087f80;
+  color: white;
+}
+
+@media (max-width: 450px) {
+  body {
+    padding: 5px;
+  }
+
+  h1 {
+    font-size: 34px;
+  }
+
+  .grid {
+    gap: 3px;
+  }
+
+  .square {
+    min-height: 135px;
+    padding: 6px 3px;
+    font-size: 10px;
+  }
+
+  .placeholder {
+    font-size: 9px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>FND Bingo!</h1>
+
+<p class="instructions">
+Find colleagues who match the descriptions.<br>
+Tap a square to enter their name.<br>
+Each person can only be used once.<br>
+<strong>Four in a row wins!</strong>
+</p>
+
+<div id="status"></div>
+
+<div class="grid" id="grid"></div>
+
+<button class="reset" onclick="resetGame()">
+Reset my card
+</button>
+
+</div>
+
+<dialog id="nameDialog">
+
+<form id="nameForm">
+
+<h3 id="selectedQuestion"></h3>
+
+<label for="colleagueName">Colleague's name:</label>
+
+<input
+  id="colleagueName"
+  type="text"
+  maxlength="60"
+  placeholder="Enter their name"
+  required
+>
+
+<div class="dialog-buttons">
+
+<button type="button" onclick="closeDialog()">
+Cancel
+</button>
+
+<button type="button" onclick="clearSquare()">
+Clear
+</button>
+
+<button type="submit" class="save">
+Save
+</button>
+
+</div>
+
+</form>
+
+</dialog>
+
+<script>
+
+const questions = [
+  "Has a pet with an unusual name.",
+  "Has worked at an overseas post.",
+  "Has run a marathon or half-marathon.",
+  "Has worked at DFAT for less than one year.",
+
+  "Has been to more than five countries for work.",
+  "Has a controversial food opinion they're willing to defend.",
+  "Can speak at least three languages.",
+  "Has worked in both a policy and corporate role.",
+
+  "Has an unusual hobby that most colleagues don't know about.",
+  "Has worked in at least three different government departments.",
+  "Has been skydiving or bungee jumping.",
+  "Has visited more than 20 countries.",
+
+  "Has worked at DFAT for more than 10 years.",
+  "Has an unusual hidden talent they can demonstrate.",
+  "Has worked in the private sector before joining DFAT.",
+  "Has been to more than five music festivals."
+];
+
+const storageKey = "fnd-bingo-progress";
+
+let answers = Array(16).fill("");
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+
+  if (Array.isArray(saved) && saved.length === 16) {
+    answers = saved;
+  }
+} catch (error) {
+  console.log("No saved game found.");
+}
+
+let selectedIndex = null;
+
+const grid = document.getElementById("grid");
+const dialog = document.getElementById("nameDialog");
+const input = document.getElementById("colleagueName");
+
+const winningLines = [];
+
+// Rows
+for (let r = 0; r < 4; r++) {
+  winningLines.push([
+    r * 4,
+    r * 4 + 1,
+    r * 4 +
