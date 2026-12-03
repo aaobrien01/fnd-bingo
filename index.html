@@ -281,4 +281,160 @@ for (let r = 0; r < 4; r++) {
   winningLines.push([
     r * 4,
     r * 4 + 1,
-    r * 4 +
+    r * 4 + 2,
+    r * 4 + 3
+  ]);
+}
+
+// Columns
+for (let c = 0; c < 4; c++) {
+  winningLines.push([
+    c,
+    c + 4,
+    c + 8,
+    c + 12
+  ]);
+}
+
+// Diagonals
+winningLines.push([0, 5, 10, 15]);
+winningLines.push([3, 6, 9, 12]);
+
+function saveProgress() {
+  try {
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify(answers)
+    );
+  } catch (error) {
+    console.log("Progress could not be saved.");
+  }
+}
+
+function renderBoard() {
+  grid.innerHTML = "";
+
+  const completedLines = winningLines.filter(line =>
+    line.every(index => answers[index])
+  );
+
+  const winningSquares = new Set(completedLines.flat());
+
+  questions.forEach((question, index) => {
+    const square = document.createElement("button");
+
+    square.type = "button";
+    square.className = "square";
+
+    if (answers[index]) {
+      square.classList.add("completed");
+    }
+
+    if (winningSquares.has(index)) {
+      square.classList.add("winning");
+    }
+
+    const questionText = document.createElement("span");
+    questionText.className = "question";
+    questionText.textContent = question;
+
+    const nameText = document.createElement("span");
+
+    if (answers[index]) {
+      nameText.className = "name";
+      nameText.textContent = answers[index];
+    } else {
+      nameText.className = "placeholder";
+      nameText.textContent = "Tap to add name";
+    }
+
+    square.appendChild(questionText);
+    square.appendChild(nameText);
+
+    square.onclick = () => openDialog(index);
+
+    grid.appendChild(square);
+  });
+
+  const status = document.getElementById("status");
+
+  if (completedLines.length > 0) {
+    status.textContent = "🎉 BINGO! YOU WIN! 🎉";
+  } else {
+    const completed = answers.filter(Boolean).length;
+    status.textContent =
+      completed + " of 16 squares completed";
+  }
+}
+
+function openDialog(index) {
+  selectedIndex = index;
+
+  document.getElementById("selectedQuestion").textContent =
+    questions[index];
+
+  input.value = answers[index];
+
+  dialog.showModal();
+  input.focus();
+}
+
+function closeDialog() {
+  dialog.close();
+}
+
+document.getElementById("nameForm").addEventListener(
+  "submit",
+  function(event) {
+    event.preventDefault();
+
+    const name = input.value.trim().replace(/\s+/g, " ");
+
+    if (!name) {
+      alert("Please enter a name.");
+      return;
+    }
+
+    const alreadyUsed = answers.some(
+      (answer, index) =>
+        index !== selectedIndex &&
+        answer.toLowerCase() === name.toLowerCase()
+    );
+
+    if (alreadyUsed) {
+      alert("You've already used this colleague!");
+      return;
+    }
+
+    answers[selectedIndex] = name;
+
+    saveProgress();
+    closeDialog();
+    renderBoard();
+  }
+);
+
+function clearSquare() {
+  answers[selectedIndex] = "";
+
+  saveProgress();
+  closeDialog();
+  renderBoard();
+}
+
+function resetGame() {
+  if (confirm("Reset your entire bingo card?")) {
+    answers = Array(16).fill("");
+
+    saveProgress();
+    renderBoard();
+  }
+}
+
+// Start the game
+renderBoard();
+
+</script>
+
+</body>
+</html>
